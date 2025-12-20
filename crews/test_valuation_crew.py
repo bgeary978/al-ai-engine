@@ -15,9 +15,9 @@ prop = {
     "property_type": "House",
     "county": "Dublin",
     "ber_rating": "D1",
-    "bedrooms": 4,
-    "bathrooms": 4,
-    "floor_area": 158,
+    "number_of_bedrooms": 4,
+    "number_of_bathrooms": 4,
+    "property_size": 158,
     "area_grouped": "Other",
     "asking_price": 900000,
     "requested_loan_amount": 720000,
@@ -26,7 +26,7 @@ prop = {
 expected = assess_valuation(
     _get_model(),
     prop["property_type"], prop["county"], prop["ber_rating"],
-    prop["bedrooms"], prop["bathrooms"], prop["floor_area"],
+    prop["number_of_bedrooms"], prop["number_of_bathrooms"], prop["property_size"],
     prop["area_grouped"], prop["asking_price"],
     requested_loan_amount=prop["requested_loan_amount"],
 )

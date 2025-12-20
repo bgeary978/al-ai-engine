@@ -7,17 +7,17 @@ def assess_valuation(
     property_type,
     county,
     ber_rating,
-    bedrooms,
-    bathrooms,
-    floor_area,
+    number_of_bedrooms,
+    number_of_bathrooms,
+    property_size,
     area_grouped,
     asking_price,
     requested_loan_amount=None,
 ):
     if asking_price <= 0:
         raise ValueError("asking_price must be greater than 0")
-    if floor_area <= 0:
-        raise ValueError("floor_area must be greater than 0")
+    if property_size <= 0:
+        raise ValueError("property_size must be greater than 0")
     if requested_loan_amount is not None and requested_loan_amount <= 0:
         raise ValueError("requested_loan_amount must be greater than 0")
 
@@ -25,9 +25,9 @@ def assess_valuation(
         'Property Type': property_type,
         'County': county,
         'BER Rating': ber_rating,
-        'Number of Bedrooms': bedrooms,
-        'Number of Bathrooms': bathrooms,
-        'Floor Area (m2)': floor_area,
+        'Number of Bedrooms': number_of_bedrooms,
+        'Number of Bathrooms': number_of_bathrooms,
+        'Floor Area (m2)': property_size,
         'Area_grouped': area_grouped
     }])
 

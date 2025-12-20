@@ -52,6 +52,30 @@ load_dotenv(PROJECT_ROOT / ".env")
 PRICE_CONSISTENCY_TOLERANCE = 0.02  # 2%
 TRAIL_MAX_CHARS = 2000
 
+# AL-Core / Firestore snake_case (matches ML pipeline via valuation_agent mapping).
+PROPERTY_REQUIRED_FIELDS = [
+    'property_type',
+    'county',
+    'ber_rating',
+    'number_of_bedrooms',
+    'number_of_bathrooms',
+    'property_size',
+    'area_grouped',
+]
+
+
+def _model_input_df(data: dict) -> pd.DataFrame:
+    """Random Forest pipeline expects training-time column names."""
+    return pd.DataFrame([{
+        'Property Type': data['property_type'],
+        'County': data['county'],
+        'BER Rating': data['ber_rating'],
+        'Number of Bedrooms': data['number_of_bedrooms'],
+        'Number of Bathrooms': data['number_of_bathrooms'],
+        'Floor Area (m2)': data['property_size'],
+        'Area_grouped': data['area_grouped'],
+    }])
+
 app = Flask(__name__)
 CORS(app)
 
@@ -148,23 +172,11 @@ def _validate_price_consistency(property_value, asking_price, deposit, loan):
 def predict():
     data = request.get_json()
 
-    required_fields = [
-        'Property Type', 'County', 'BER Rating', 'Number of Bedrooms',
-        'Number of Bathrooms', 'Floor Area (m2)', 'Area_grouped',
-    ]
-    missing = [f for f in required_fields if f not in data]
+    missing = [f for f in PROPERTY_REQUIRED_FIELDS if f not in data]
     if missing:
         return jsonify({'error': f'Missing fields: {missing}'}), 400
 
-    input_df = pd.DataFrame([{
-        'Property Type': data['Property Type'],
-        'County': data['County'],
-        'BER Rating': data['BER Rating'],
-        'Number of Bedrooms': data['Number of Bedrooms'],
-        'Number of Bathrooms': data['Number of Bathrooms'],
-        'Floor Area (m2)': data['Floor Area (m2)'],
-        'Area_grouped': data['Area_grouped'],
-    }])
+    input_df = _model_input_df(data)
 
     log_prediction = model.predict(input_df)[0]
     price_prediction = np.expm1(log_prediction)
@@ -207,24 +219,22 @@ def affordability():
 def valuation():
     data = request.get_json()
 
-    required_fields = [
-        'Property Type', 'County', 'BER Rating', 'Number of Bedrooms',
-        'Number of Bathrooms', 'Floor Area (m2)', 'Area_grouped', 'asking_price',
-    ]
-    missing = [f for f in required_fields if f not in data]
-    if missing:
+    missing = [f for f in PROPERTY_REQUIRED_FIELDS if f not in data]
+    if missing or 'asking_price' not in data:
+        if 'asking_price' not in data:
+            missing = list(missing) + ['asking_price']
         return jsonify({'error': f'Missing fields: {missing}'}), 400
 
     try:
         result = assess_valuation(
             model=model,
-            property_type=data['Property Type'],
-            county=data['County'],
-            ber_rating=data['BER Rating'],
-            bedrooms=data['Number of Bedrooms'],
-            bathrooms=data['Number of Bathrooms'],
-            floor_area=data['Floor Area (m2)'],
-            area_grouped=data['Area_grouped'],
+            property_type=data['property_type'],
+            county=data['county'],
+            ber_rating=data['ber_rating'],
+            number_of_bedrooms=data['number_of_bedrooms'],
+            number_of_bathrooms=data['number_of_bathrooms'],
+            property_size=data['property_size'],
+            area_grouped=data['area_grouped'],
             asking_price=data['asking_price'],
             requested_loan_amount=data.get('requested_loan_amount'),
         )
@@ -270,9 +280,8 @@ def committee():
 
     required_fields = [
         'gross_annual_income', 'existing_monthly_debts', 'deposit',
-        'property_value', 'requested_loan_amount',
-        'Property Type', 'County', 'BER Rating', 'Number of Bedrooms',
-        'Number of Bathrooms', 'Floor Area (m2)', 'Area_grouped', 'asking_price',
+        'property_value', 'requested_loan_amount', 'asking_price',
+        *PROPERTY_REQUIRED_FIELDS,
     ]
     missing = [f for f in required_fields if f not in data]
     if missing:
@@ -300,13 +309,13 @@ def committee():
         mem("after get_model")
         valuation_result = assess_valuation(
             model=loaded_model,
-            property_type=data['Property Type'],
-            county=data['County'],
-            ber_rating=data['BER Rating'],
-            bedrooms=data['Number of Bedrooms'],
-            bathrooms=data['Number of Bathrooms'],
-            floor_area=data['Floor Area (m2)'],
-            area_grouped=data['Area_grouped'],
+            property_type=data['property_type'],
+            county=data['county'],
+            ber_rating=data['ber_rating'],
+            number_of_bedrooms=data['number_of_bedrooms'],
+            number_of_bathrooms=data['number_of_bathrooms'],
+            property_size=data['property_size'],
+            area_grouped=data['area_grouped'],
             asking_price=data['asking_price'],
             requested_loan_amount=data['requested_loan_amount'],
         )
@@ -327,13 +336,13 @@ def committee():
         'first_time_buyer': data.get('first_time_buyer', False),
     }
     prop = {
-        'property_type': data['Property Type'],
-        'county': data['County'],
-        'ber_rating': data['BER Rating'],
-        'bedrooms': data['Number of Bedrooms'],
-        'bathrooms': data['Number of Bathrooms'],
-        'floor_area': data['Floor Area (m2)'],
-        'area_grouped': data['Area_grouped'],
+        'property_type': data['property_type'],
+        'county': data['county'],
+        'ber_rating': data['ber_rating'],
+        'number_of_bedrooms': data['number_of_bedrooms'],
+        'number_of_bathrooms': data['number_of_bathrooms'],
+        'property_size': data['property_size'],
+        'area_grouped': data['area_grouped'],
         'asking_price': data['asking_price'],
         'requested_loan_amount': data['requested_loan_amount'],
     }
@@ -362,7 +371,7 @@ def committee():
         mem("after crewai import")
         set_model(None)
         set_valuation_cache(valuation_result)
-        macro = research_market(county=data['County'])
+        macro = research_market(county=data['county'])
         
         mem("before affordability crew")
         affordability_trail = _trim_trail(
@@ -380,7 +389,7 @@ def committee():
 
         mem("before market crew")
         market_trail = _trim_trail(
-            _crew_output_text(build_market_crew(data['County']).kickoff())
+            _crew_output_text(build_market_crew(data['county']).kickoff())
         )
         mem("after market crew")
         gc.collect()

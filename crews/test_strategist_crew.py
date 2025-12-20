@@ -15,7 +15,7 @@ from crews.strategist_crew import build_strategist_crew  # noqa: E402
 
 HOUSE = dict(
     property_type="House", county="Dublin", ber_rating="D1",
-    bedrooms=4, bathrooms=4, floor_area=158, area_grouped="Other",
+    number_of_bedrooms=4, number_of_bathrooms=4, property_size=158, area_grouped="Other",
 )
 
 SCENARIOS = [
@@ -70,7 +70,7 @@ for s in SCENARIOS:
     loan = price - s["deposit"]
     val = assess_valuation(
         _get_model(), HOUSE["property_type"], HOUSE["county"], HOUSE["ber_rating"],
-        HOUSE["bedrooms"], HOUSE["bathrooms"], HOUSE["floor_area"],
+        HOUSE["number_of_bedrooms"], HOUSE["number_of_bathrooms"], HOUSE["property_size"],
         HOUSE["area_grouped"], price, requested_loan_amount=loan,
     )
     want = expected_decision(aff, val)
